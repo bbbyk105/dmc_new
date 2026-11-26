@@ -7,8 +7,8 @@ import { getAllGalleryImages } from "@/lib/supabase";
 import { buildPageMeta, buildBreadcrumbSchema, getSiteUrl } from "@/lib/seo";
 import { setRequestLocale } from "next-intl/server";
 
-// Supabase のギャラリー写真の追加を60秒ごとに反映（ISR）
-export const revalidate = 60;
+// Supabase のギャラリー写真の追加を1時間ごとに反映（ISR）。短くすると作り直しのたびに Vercel の CPU を使う
+export const revalidate = 3600;
 
 type Props = { params: Promise<{ locale: string }> };
 

@@ -12,9 +12,9 @@ import { isBuildPhase } from "@/lib/build-phase";
 import { buildBreadcrumbSchema, buildPageMeta, getSiteUrl } from "@/lib/seo";
 import { TELEPHONE_DISPLAY } from "@/lib/site-info";
 
-// 静的に生成し、5 分ごとに作り直す（管理画面で料金・受付を変えたときは、その場で作り直す）。
+// 静的に生成し、1 時間ごとに作り直す（管理画面で料金・受付を変えたときは、その場で作り直す）。
 // 空き状況は画面から API で読むので、ここには載せない
-export const revalidate = 300;
+export const revalidate = 3600;
 
 type Props = { params: Promise<{ locale: string }> };
 
