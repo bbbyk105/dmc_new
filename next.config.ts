@@ -20,19 +20,15 @@ const nextConfig: NextConfig = {
   skipTrailingSlashRedirect: true,
   // next dev が AI 向けの AGENTS.md を自動で作らないようにする（AGENTS.md は人が書く指示の置き場として使う）
   agentRules: false,
+  // Vercel の Hobby は画像の変換が 30 日で 5,000 回まで。変換は「元画像 × 幅 × 画質 × 形式」の組ごとに、
+  // キャッシュの期限が切れるたびに数えられるので、組を減らしてキャッシュを長く持つ（lib/vercel-usage.test.mjs）
   images: {
-    formats: ["image/avif", "image/webp"],
-    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 2560, 3200, 3840],
-    qualities: [75, 85, 90],
+    // AVIF と WebP の両方だと同じ画像を 2 回変換する。WebP だけにする（Next の既定と同じ）
+    formats: ["image/webp"],
+    // Next の既定の 8 種。2560・3200 は 3840 で足りる
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
+    qualities: [75, 85],
     remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "images.unsplash.com",
-      },
-      {
-        protocol: "https",
-        hostname: "plus.unsplash.com",
-      },
       {
         // microCMS のアイキャッチ・本文画像
         protocol: "https",
@@ -51,8 +47,9 @@ const nextConfig: NextConfig = {
         pathname: "/storage/v1/render/image/public/**",
       },
     ],
-    minimumCacheTTL: 60,
-    // 画像最適化のタイムアウトを延長
+    // 変換した画像を 31 日持つ（60 秒だと、期限が切れるたびに変換し直していた）。
+    // 再デプロイでは消えないので、public/ の画像を差し替えるときはファイル名を変える
+    minimumCacheTTL: 2678400,
     dangerouslyAllowSVG: true,
     contentDispositionType: "attachment",
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
