@@ -131,11 +131,11 @@ export async function startBookingCheckout(
 /**
  * 支払いの済んだ Checkout のセッションで予約を確定する。Webhook と完了ページの両方から呼ぶ。
  * 何度呼んでも、確定とメールは一度だけ。
- * resumeRefund（Webhook だけ）は、枠が取られて取り消したあと、返金の前に止まっていた予約の返金をやり直す
+ * fromWebhook（Webhook だけ）は、枠が取られて取り消したあと、返金できていない予約の返金をやり直す
  */
 export async function completeBookingSession(
   session: Stripe.Checkout.Session,
-  opts: { resumeRefund?: boolean } = {},
+  opts: { fromWebhook?: boolean } = {},
 ): Promise<void> {
   if (session.payment_status !== "paid") return;
   const pi = paymentIntentId(session);
@@ -153,19 +153,22 @@ export async function completeBookingSession(
     return;
   }
 
-  if (row.result === "conflict") await refundConflict(row.booking_id, pi, false);
-  if (row.result === "cancelled" && opts.resumeRefund) await refundConflict(row.booking_id, pi, true);
+  if (row.result === "conflict") await refundConflict(row.booking_id, pi, opts.fromWebhook ? "webhook" : "page");
+  if (row.result === "cancelled" && opts.fromWebhook) await refundConflict(row.booking_id, pi, "resume");
 }
 
 /**
  * 支払いの途中で枠が取られた予約を全額返金し、記録してメールを送る。
  * 冪等キーは予約ごとに同じで、キーの期限（24 時間）が切れたあとも、返金ずみの支払いは Stripe が断るので、二重に返金しない。
- * resume は、前の処理が途中で止まったときのやり直し。失敗したら投げて、Webhook の再送に任せる
+ * 返金に失敗したとき:
+ * - page（完了ページ）: お知らせを出さず、あとから来る Webhook に任せる（出すと「失敗」のあとに「返金済み」が届く）
+ * - webhook（最初の Webhook）: 失敗のお知らせを送る
+ * - resume（前の処理が途中で止まったときのやり直し）: 投げて、Webhook の再送に任せる
  */
-async function refundConflict(bookingId: string, pi: string | null, resume: boolean): Promise<void> {
+async function refundConflict(bookingId: string, pi: string | null, by: "page" | "webhook" | "resume"): Promise<void> {
   const booking = await getBooking(bookingId);
   if (!booking) return;
-  if (resume && (!pi || booking.cancel_reason !== "conflict" || booking.refunded_amount > 0)) return;
+  if (by === "resume" && (!pi || booking.cancel_reason !== "conflict" || booking.refunded_amount > 0)) return;
 
   let refunded = false;
   if (pi) {
@@ -176,10 +179,11 @@ async function refundConflict(bookingId: string, pi: string | null, resume: bool
       const code = (e as { code?: string }).code;
       if (code === "charge_already_refunded") {
         refunded = true;
-      } else if (resume || code === "idempotency_key_in_use") {
+      } else if (by === "resume" || code === "idempotency_key_in_use") {
         throw e;
       } else {
         console.error("[booking] 自動返金に失敗", booking.code, e);
+        if (by === "page") return;
       }
     }
   }
