@@ -1,64 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createContactEmailTemplate, createAutoReplyTemplate } from "@/lib/email";
+import { parseContactRequest } from "@/lib/contact/validate";
 import { mailFrom, resendClient, sendViaResend, shopInbox } from "@/lib/mail/resend";
-
-type ContactFormData = {
-  name: string;
-  email: string;
-  phone: string;
-  service: string;
-  message: string;
-  locale: string;
-};
-
-function validateEmail(email: string): boolean {
-  const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return re.test(email);
-}
-
-function validateFormData(data: ContactFormData): {
-  isValid: boolean;
-  errors: string[];
-} {
-  const errors: string[] = [];
-
-  if (!data.name || data.name.trim().length === 0) {
-    errors.push("Name is required");
-  }
-
-  if (!data.email || !validateEmail(data.email)) {
-    errors.push("Valid email is required");
-  }
-
-  if (!data.message || data.message.trim().length === 0) {
-    errors.push("Message is required");
-  }
-
-  if (data.message && data.message.length > 5000) {
-    errors.push("Message is too long (max 5000 characters)");
-  }
-
-  return {
-    isValid: errors.length === 0,
-    errors,
-  };
-}
 
 export async function POST(request: NextRequest) {
   try {
-    const body: ContactFormData = await request.json();
-
-    const validation = validateFormData(body);
-    if (!validation.isValid) {
+    const parsed = parseContactRequest(await request.json());
+    if (!parsed.ok) {
       return NextResponse.json(
         {
           success: false,
           error: "Validation failed",
-          details: validation.errors,
+          details: parsed.errors,
         },
         { status: 400 }
       );
     }
+    const body = parsed.value;
 
     const contactEmail = createContactEmailTemplate(body);
     const autoReply = createAutoReplyTemplate(body.name, body.locale);

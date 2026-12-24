@@ -242,12 +242,15 @@ export async function markOrderShipped(id: string, trackingNumber: string): Prom
   const order = await getOrder(id);
   if (!order) return fail("注文が見つかりません");
   if (order.status !== "paid") return fail("支払い済みの注文だけ発送済みにできます");
-  const { error } = await supabaseAdmin()
+  // 支払い済みの注文だけを変える（同時に取り消されていたら変えず、メールも送らない）
+  const { data: changed, error } = await supabaseAdmin()
     .from("orders")
     .update({ status: "shipped", shipped_at: new Date().toISOString(), tracking_number: trackingNumber.trim().slice(0, 100) })
     .eq("id", id)
-    .eq("status", "paid");
+    .eq("status", "paid")
+    .select("id");
   if (error) throw error;
+  if (!changed?.length) return fail("支払い済みの注文だけ発送済みにできます");
   const updated = await getOrder(id);
   if (updated) await sendOrderShipped(updated);
   return { ok: true };

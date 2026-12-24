@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { useLocale } from "next-intl";
 import { useState } from "react";
 import { MapPin, Phone, Mail, Clock, Car } from "lucide-react";
+import { MAX_MESSAGE, MAX_NAME, MAX_PHONE } from "@/lib/contact/validate";
 
 type FormData = {
   name: string;
@@ -218,6 +219,7 @@ export default function ContactForm() {
                     type="text"
                     id="name"
                     name="name"
+                    maxLength={MAX_NAME}
                     value={formData.name}
                     onChange={handleChange}
                     required
@@ -239,6 +241,7 @@ export default function ContactForm() {
                     type="email"
                     id="email"
                     name="email"
+                    maxLength={254}
                     value={formData.email}
                     onChange={handleChange}
                     required
@@ -259,6 +262,7 @@ export default function ContactForm() {
                     type="tel"
                     id="phone"
                     name="phone"
+                    maxLength={MAX_PHONE}
                     value={formData.phone}
                     onChange={handleChange}
                     placeholder={t.form.phonePlaceholder}
@@ -300,6 +304,7 @@ export default function ContactForm() {
                   <textarea
                     id="message"
                     name="message"
+                    maxLength={MAX_MESSAGE}
                     value={formData.message}
                     onChange={handleChange}
                     required

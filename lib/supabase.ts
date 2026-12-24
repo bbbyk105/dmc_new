@@ -20,8 +20,7 @@ export interface GalleryImage {
   name: string;
   url: string; // storage 内のパス (例: "kimono/DSC_0001.JPG")
   category: string;
-  publicUrl: string; // 直接の公開URL（デバッグ用途）
-  proxiedUrl: string; // ★ Next の /api/img 経由URL（<Image> はこちらを使う）
+  publicUrl: string; // 直接の公開URL（<Image> に渡す）
 }
 
 /** 許可する拡張子 */
@@ -57,7 +56,7 @@ export async function getImagesFromFolder(
       );
     });
 
-    // 公開URLとプロキシURLを生成
+    // 公開URLを生成
     const images: GalleryImage[] = imageFiles.map((file) => {
       const filePath = `${folderPath}/${file.name}`;
 
@@ -75,15 +74,12 @@ export async function getImagesFromFolder(
           },
         });
 
-      const proxiedUrl = urlData.publicUrl;
-
       return {
         id: `${category}-${file.name}`,
         name: file.name,
         url: filePath,
         category,
-        publicUrl: urlData.publicUrl, // 使うのは基本 proxiedUrl
-        proxiedUrl,
+        publicUrl: urlData.publicUrl,
       };
     });
 
