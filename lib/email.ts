@@ -1,5 +1,7 @@
 // お問い合わせのメールの文面（送信は lib/mail/resend.ts）
 
+import { escapeHtml } from "./mail/render";
+
 // お問い合わせメールのテンプレート
 export const createContactEmailTemplate = (data: {
   name: string;
@@ -22,6 +24,15 @@ export const createContactEmailTemplate = (data: {
     : isJapanese
     ? "未選択"
     : "Not selected";
+
+  // HTML の本文に入れる値。タグとして解釈されない形にする
+  const safe = {
+    name: escapeHtml(data.name),
+    email: escapeHtml(data.email),
+    phone: escapeHtml(data.phone),
+    serviceLabel: escapeHtml(serviceLabel),
+    message: escapeHtml(data.message),
+  };
 
   if (isJapanese) {
     return {
@@ -52,30 +63,30 @@ export const createContactEmailTemplate = (data: {
                 
                 <div class="field">
                   <span class="label">お名前</span>
-                  <div class="value">${data.name}</div>
+                  <div class="value">${safe.name}</div>
                 </div>
                 
                 <div class="field">
                   <span class="label">メールアドレス</span>
-                  <div class="value"><a href="mailto:${data.email}">${
-        data.email
+                  <div class="value"><a href="mailto:${safe.email}">${
+        safe.email
       }</a></div>
                 </div>
                 
                 <div class="field">
                   <span class="label">電話番号</span>
-                  <div class="value">${data.phone || "未入力"}</div>
+                  <div class="value">${safe.phone || "未入力"}</div>
                 </div>
                 
                 <div class="field">
                   <span class="label">ご希望のサービス</span>
-                  <div class="value">${serviceLabel}</div>
+                  <div class="value">${safe.serviceLabel}</div>
                 </div>
                 
                 <div class="field">
                   <span class="label">お問い合わせ内容</span>
                   <div class="value" style="white-space: pre-wrap;">${
-                    data.message
+                    safe.message
                   }</div>
                 </div>
               </div>
@@ -127,30 +138,30 @@ ${data.message}
                 
                 <div class="field">
                   <span class="label">Name</span>
-                  <div class="value">${data.name}</div>
+                  <div class="value">${safe.name}</div>
                 </div>
                 
                 <div class="field">
                   <span class="label">Email</span>
-                  <div class="value"><a href="mailto:${data.email}">${
-        data.email
+                  <div class="value"><a href="mailto:${safe.email}">${
+        safe.email
       }</a></div>
                 </div>
                 
                 <div class="field">
                   <span class="label">Phone</span>
-                  <div class="value">${data.phone || "Not provided"}</div>
+                  <div class="value">${safe.phone || "Not provided"}</div>
                 </div>
                 
                 <div class="field">
                   <span class="label">Service</span>
-                  <div class="value">${serviceLabel}</div>
+                  <div class="value">${safe.serviceLabel}</div>
                 </div>
                 
                 <div class="field">
                   <span class="label">Message</span>
                   <div class="value" style="white-space: pre-wrap;">${
-                    data.message
+                    safe.message
                   }</div>
                 </div>
               </div>
@@ -178,6 +189,7 @@ ${data.message}
 
 // 自動返信メールのテンプレート
 export const createAutoReplyTemplate = (name: string, locale: string) => {
+  const safeName = escapeHtml(name);
   if (locale === "ja") {
     return {
       subject: "お問い合わせありがとうございます - DMC",
@@ -201,7 +213,7 @@ export const createAutoReplyTemplate = (name: string, locale: string) => {
                 <h1 style="margin: 0; font-size: 24px; font-weight: 300;">DMC</h1>
               </div>
               <div class="content">
-                <p>${name} 様</p>
+                <p>${safeName} 様</p>
                 
                 <p>この度はお問い合わせいただき、誠にありがとうございます。</p>
                 
@@ -271,7 +283,7 @@ Email: dmc.fuji0823@gmail.com
                 <h1 style="margin: 0; font-size: 24px; font-weight: 300;">DMC</h1>
               </div>
               <div class="content">
-                <p>Dear ${name},</p>
+                <p>Dear ${safeName},</p>
                 
                 <p>Thank you for contacting us.</p>
                 

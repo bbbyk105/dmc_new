@@ -28,7 +28,7 @@ export async function POST(request: Request) {
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded": {
         const session = event.data.object;
-        if (session.metadata?.kind === "booking") await completeBookingSession(session);
+        if (session.metadata?.kind === "booking") await completeBookingSession(session, { resumeRefund: true });
         if (session.metadata?.kind === "order") await completeOrderSession(session);
         break;
       }

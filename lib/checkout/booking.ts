@@ -130,9 +130,13 @@ export async function startBookingCheckout(
 
 /**
  * 支払いの済んだ Checkout のセッションで予約を確定する。Webhook と完了ページの両方から呼ぶ。
- * 何度呼んでも、確定とメールは一度だけ
+ * 何度呼んでも、確定とメールは一度だけ。
+ * resumeRefund（Webhook だけ）は、枠が取られて取り消したあと、返金の前に止まっていた予約の返金をやり直す
  */
-export async function completeBookingSession(session: Stripe.Checkout.Session): Promise<void> {
+export async function completeBookingSession(
+  session: Stripe.Checkout.Session,
+  opts: { resumeRefund?: boolean } = {},
+): Promise<void> {
   if (session.payment_status !== "paid") return;
   const pi = paymentIntentId(session);
   const { data, error } = await supabaseAdmin().rpc("confirm_booking", {
@@ -149,21 +153,49 @@ export async function completeBookingSession(session: Stripe.Checkout.Session): 
     return;
   }
 
-  if (row.result === "conflict") {
-    const booking = await getBooking(row.booking_id);
-    if (!booking) return;
-    let refunded = false;
-    if (pi) {
-      try {
-        await stripe().refunds.create({ payment_intent: pi }, { idempotencyKey: `booking-conflict-refund-${booking.id}` });
-        await supabaseAdmin().from("bookings").update({ refunded_amount: booking.amount }).eq("id", booking.id);
+  if (row.result === "conflict") await refundConflict(row.booking_id, pi, false);
+  if (row.result === "cancelled" && opts.resumeRefund) await refundConflict(row.booking_id, pi, true);
+}
+
+/**
+ * 支払いの途中で枠が取られた予約を全額返金し、記録してメールを送る。
+ * 冪等キーは予約ごとに同じで、キーの期限（24 時間）が切れたあとも、返金ずみの支払いは Stripe が断るので、二重に返金しない。
+ * resume は、前の処理が途中で止まったときのやり直し。失敗したら投げて、Webhook の再送に任せる
+ */
+async function refundConflict(bookingId: string, pi: string | null, resume: boolean): Promise<void> {
+  const booking = await getBooking(bookingId);
+  if (!booking) return;
+  if (resume && (!pi || booking.cancel_reason !== "conflict" || booking.refunded_amount > 0)) return;
+
+  let refunded = false;
+  if (pi) {
+    try {
+      await stripe().refunds.create({ payment_intent: pi }, { idempotencyKey: `booking-conflict-refund-${booking.id}` });
+      refunded = true;
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (code === "charge_already_refunded") {
         refunded = true;
-      } catch (e) {
+      } else if (resume || code === "idempotency_key_in_use") {
+        throw e;
+      } else {
         console.error("[booking] 自動返金に失敗", booking.code, e);
       }
     }
-    await sendBookingConflictRefunded(booking, refunded);
   }
+
+  if (refunded) {
+    // 先に記録したほうだけがメールを送る（完了ページと Webhook が同時に来たとき）
+    const { data, error } = await supabaseAdmin()
+      .from("bookings")
+      .update({ refunded_amount: booking.amount })
+      .eq("id", booking.id)
+      .eq("refunded_amount", 0)
+      .select("id");
+    if (error) throw error;
+    if (!data?.length) return;
+  }
+  await sendBookingConflictRefunded(booking, refunded);
 }
 
 /**

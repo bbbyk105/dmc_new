@@ -25,13 +25,6 @@ export function buildWebsite(siteUrl: string): object {
 }
 
 /**
- * @deprecated Use buildWebsite. SearchAction を削除したため。
- */
-export function buildWebsiteSearchAction(siteUrl: string): object {
-  return buildWebsite(siteUrl);
-}
-
-/**
  * FAQPage JSON-LD
  */
 export function buildFaqSchema(

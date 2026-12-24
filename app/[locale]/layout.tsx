@@ -10,6 +10,7 @@ import {
   buildOrganizationOrLocalBusiness,
   buildWebsite,
 } from "@/lib/seo";
+import JsonLd from "@/app/components/JsonLd";
 import Header from "@/app/components/Header";
 import Footer from "@/app/components/Footer";
 import "../globals.css";
@@ -133,14 +134,8 @@ export default async function LocaleLayout({
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <meta name="theme-color" content="#F4F1EA" />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdOrg) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdWeb) }}
-        />
+        <JsonLd data={jsonLdOrg} />
+        <JsonLd data={jsonLdWeb} />
       </head>
       {/* 中身の短いページでも、フッターを画面の下まで届かせる（main が残りの高さを埋める） */}
       <body className="flex min-h-screen flex-col bg-background antialiased">
