@@ -257,7 +257,7 @@ Email: dmc.fuji0823@gmail.com
 営業時間: 11:00〜17:00（定休日: 水曜日）
 ――――――――――――――――――
 
-このメールは自動送信されています。
+このメールは自動送信されています。ご返信いただいた内容は店舗に届きます。
       `,
     };
   } else {
@@ -327,7 +327,7 @@ Email: dmc.fuji0823@gmail.com
 Business Hours: 11:00–17:00 (Closed: Wednesday)
 ――――――――――――――――――
 
-This is an automated message.
+This is an automated message. If you reply, your email will reach our shop.
       `,
     };
   }

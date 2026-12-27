@@ -370,6 +370,9 @@ export async function updateProduct(id: string, input: ProductInput, loadedStock
   if (error?.code === "23505") return fail("その URL の名前はほかの商品で使われています");
   if (error) throw error;
   if (!changed?.length) {
+    const { data: found, error: readError } = await supabaseAdmin().from("products").select("id").eq("id", id).maybeSingle();
+    if (readError) throw readError;
+    if (!found) return fail("商品が見つかりません");
     return fail("編集のあいだに在庫が変わったため、保存していません。今の在庫を確認して、もう一度入力してください");
   }
   return { ok: true };
