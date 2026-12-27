@@ -21,8 +21,9 @@ function int(form: FormData, key: string): number {
   return v === "" ? NaN : Number(v);
 }
 
-function back(path: string, result: ops.OpResult, done: string): never {
-  const params = new URLSearchParams(result.ok ? { done } : { error: result.message });
+/** typed は、失敗したときに画面へ戻す入力 */
+function back(path: string, result: ops.OpResult, done: string, typed: Record<string, string> = {}): never {
+  const params = new URLSearchParams(result.ok ? { done } : { error: result.message, ...typed });
   redirect(`${path}?${params}`);
 }
 
@@ -205,7 +206,7 @@ export async function updateProductAction(form: FormData) {
   const id = text(form, "id");
   const result = await ops.updateProduct(id, productInput(form), int(form, "loadedStock"));
   revalidatePath("/", "layout");
-  back(`/admin/products/${id}`, result, "商品を保存しました");
+  back(`/admin/products/${id}`, result, "商品を保存しました", { stock: text(form, "stock"), loadedStock: text(form, "loadedStock") });
 }
 
 /** 写真を上げる URL を発行する（ImageUploader から呼ぶ。写真そのものはブラウザから Storage へ直接上げる） */

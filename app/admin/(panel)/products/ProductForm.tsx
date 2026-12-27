@@ -1,3 +1,4 @@
+import type { StockDraft } from "@/lib/admin/stock-draft";
 import type { ProductRow } from "@/lib/db/types";
 import { inputClass, labelClass } from "../../ui";
 import StockField from "./StockField";
@@ -6,10 +7,13 @@ import StockField from "./StockField";
 export default function ProductForm({
   action,
   product,
+  rejectedStock,
   submitLabel,
 }: {
   action: (form: FormData) => Promise<void>;
   product?: ProductRow;
+  /** 保存に失敗して戻ったときの、入力していた在庫 */
+  rejectedStock?: StockDraft | null;
   submitLabel: string;
 }) {
   return (
@@ -55,7 +59,7 @@ export default function ProductForm({
         <label htmlFor="stock" className={labelClass}>
           在庫
         </label>
-        <StockField stock={product?.stock ?? 0} className={inputClass} />
+        <StockField stock={product?.stock ?? 0} rejected={rejectedStock} className={inputClass} />
       </div>
       <div>
         <label htmlFor="sort" className={labelClass}>
