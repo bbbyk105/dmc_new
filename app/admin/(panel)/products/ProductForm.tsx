@@ -54,7 +54,19 @@ export default function ProductForm({
         <label htmlFor="stock" className={labelClass}>
           在庫
         </label>
-        <input id="stock" name="stock" type="number" min={0} required defaultValue={product?.stock ?? 0} className={inputClass} />
+        {/* 開いた時の在庫も送り、編集のあいだに売れていないかを保存のときに確かめる。
+            画面が読み直されて在庫が変わったら、入力欄も key で作り直して、今の在庫にそろえる */}
+        {product && <input type="hidden" name="loadedStock" value={product.stock} />}
+        <input
+          key={product?.stock}
+          id="stock"
+          name="stock"
+          type="number"
+          min={0}
+          required
+          defaultValue={product?.stock ?? 0}
+          className={inputClass}
+        />
       </div>
       <div>
         <label htmlFor="sort" className={labelClass}>

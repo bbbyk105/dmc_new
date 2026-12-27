@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createContactEmailTemplate, createAutoReplyTemplate } from "@/lib/email";
+import { takeContactSlot } from "@/lib/contact/limit";
 import { parseContactRequest } from "@/lib/contact/validate";
 import { mailFrom, resendClient, sendViaResend, shopInbox } from "@/lib/mail/resend";
 
@@ -18,13 +19,20 @@ export async function POST(request: NextRequest) {
     }
     const body = parsed.value;
 
+    const slot = await takeContactSlot(request.headers, body.email);
+    if (slot === "limited") {
+      return NextResponse.json({ success: false, error: "Too many requests" }, { status: 429 });
+    }
+
     const contactEmail = createContactEmailTemplate(body);
     const autoReply = createAutoReplyTemplate(body.name, body.locale);
     const mails = [
       // お店へ（返信するとお客さまに届く）
       { to: shopInbox(), subject: contactEmail.subject, text: contactEmail.text, html: contactEmail.html, replyTo: body.email },
       // お客さまへの自動返信（返信するとお店に届く）
-      { to: body.email, subject: autoReply.subject, text: autoReply.text, html: autoReply.html, replyTo: shopInbox() },
+      ...(slot === "reply"
+        ? [{ to: body.email, subject: autoReply.subject, text: autoReply.text, html: autoReply.html, replyTo: shopInbox() }]
+        : []),
     ];
 
     // 手元の確認では送らずにログへ出す（予約・注文のメールと同じ）

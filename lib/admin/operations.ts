@@ -67,6 +67,15 @@ export async function cancelBooking(id: string, opts: { waiveFee: boolean; now?:
   return { ok: true };
 }
 
+/**
+ * 期限の過ぎた仮押さえを外す。予約を書き込む前に呼ぶ。
+ * 空きの確認（isSlotAvailable）は期限切れを数えないが、データベースの排他制約は期限を見ないので、残っていると重なりで失敗する
+ */
+async function expireStaleBookings(): Promise<void> {
+  const { error } = await supabaseAdmin().rpc("expire_stale_bookings");
+  if (error) throw error;
+}
+
 /** 予約の日時を変える（締切は見ない。ほかの予約と重なる時間には変えられない） */
 export async function rescheduleBooking(id: string, date: string, time: string): Promise<OpResult> {
   if (!isDateString(date) || !isTimeString(time)) return fail("日付と時刻を正しく入れてください");
@@ -84,6 +93,7 @@ export async function rescheduleBooking(id: string, date: string, time: string):
   if (!available) return fail("その時間はほかの予約と重なっているか、受付の時間外です");
 
   const endsAt = new Date(startsAt.getTime() + option.duration_minutes * 60 * 1000);
+  await expireStaleBookings();
   // 確定している予約だけを動かす（同時に取り消されていたら変えない）
   const { data: moved, error } = await supabaseAdmin()
     .from("bookings")
@@ -135,6 +145,7 @@ export async function createAdminBooking(input: {
   const available = await isSlotAvailable({ service, option, date: input.date, time: input.time, ignoreLead: true });
   if (!available) return fail("その時間はほかの予約と重なっているか、受付の時間外です");
 
+  await expireStaleBookings();
   const { data, error } = await supabaseAdmin()
     .from("bookings")
     .insert({
@@ -340,12 +351,27 @@ export async function createProduct(input: ProductInput): Promise<OpResult & { i
   return { ok: true, id: (data as { id: string }).id };
 }
 
-export async function updateProduct(id: string, input: ProductInput): Promise<OpResult> {
+/**
+ * 商品を編集する。loadedStock は画面を開いた時の在庫。
+ * 在庫を触っていなければ在庫は更新しない（編集のあいだに売れた分を戻さない）。
+ * 触っていれば、在庫が開いた時のままのときだけ保存する
+ */
+export async function updateProduct(id: string, input: ProductInput, loadedStock: number): Promise<OpResult> {
   const problem = checkProduct(input);
   if (problem) return fail(problem);
-  const { error } = await supabaseAdmin().from("products").update(productRow(input)).eq("id", id);
+  if (!Number.isInteger(loadedStock)) return fail("画面を再読み込みしてから、もう一度保存してください");
+
+  const { stock, ...rest } = productRow(input);
+  const products = supabaseAdmin().from("products");
+  const { data: changed, error } = await (stock === loadedStock
+    ? products.update(rest).eq("id", id)
+    : products.update({ ...rest, stock }).eq("id", id).eq("stock", loadedStock)
+  ).select("id");
   if (error?.code === "23505") return fail("その URL の名前はほかの商品で使われています");
   if (error) throw error;
+  if (!changed?.length) {
+    return fail("編集のあいだに在庫が変わったため、保存していません。今の在庫を確認して、もう一度入力してください");
+  }
   return { ok: true };
 }
 

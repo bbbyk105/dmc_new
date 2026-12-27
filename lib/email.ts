@@ -233,7 +233,7 @@ export const createAutoReplyTemplate = (name: string, locale: string) => {
                 </div>
               </div>
               <div class="footer">
-                <p>このメールは自動送信されています。このメールに返信されても対応できませんのでご了承ください。</p>
+                <p>このメールは自動送信されています。ご返信いただいた内容は店舗に届きます。</p>
               </div>
             </div>
           </body>
@@ -303,7 +303,7 @@ Email: dmc.fuji0823@gmail.com
                 </div>
               </div>
               <div class="footer">
-                <p>This is an automated message. Please do not reply to this email.</p>
+                <p>This is an automated message. If you reply, your email will reach our shop.</p>
               </div>
             </div>
           </body>
@@ -320,7 +320,7 @@ We appreciate your patience.
 
 ――――――――――――――――――
 DMC
-1-13 Aratatajima-cho, Fuji City
+1-13 Aratajima-cho, Fuji City
 Shizuoka 417-0043, Japan
 TEL: +81-545-55-4550
 Email: dmc.fuji0823@gmail.com

@@ -203,7 +203,7 @@ export async function createProductAction(form: FormData) {
 export async function updateProductAction(form: FormData) {
   await requireAdmin();
   const id = text(form, "id");
-  const result = await ops.updateProduct(id, productInput(form));
+  const result = await ops.updateProduct(id, productInput(form), int(form, "loadedStock"));
   revalidatePath("/", "layout");
   back(`/admin/products/${id}`, result, "商品を保存しました");
 }
