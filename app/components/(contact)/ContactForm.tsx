@@ -25,7 +25,7 @@ export default function ContactForm() {
     message: "",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitStatus, setSubmitStatus] = useState<"success" | "error" | null>(
+  const [submitStatus, setSubmitStatus] = useState<"success" | "error" | "limited" | null>(
     null
   );
 
@@ -75,6 +75,8 @@ export default function ContactForm() {
         title: "送信エラー",
         message:
           "送信に失敗しました。お手数ですが、もう一度お試しいただくか、お電話にてお問い合わせください。",
+        limited:
+          "続けて送信されたため、受け付けられませんでした。1時間ほどおいてからもう一度お送りいただくか、お電話にてお問い合わせください。",
       },
     },
     en: {
@@ -125,6 +127,8 @@ export default function ContactForm() {
         title: "Send Error",
         message:
           "Failed to send message. Please try again or contact us by phone.",
+        limited:
+          "We've received several messages from you in a short time. Please try again in about an hour, or contact us by phone.",
       },
     },
   } as const;
@@ -153,6 +157,10 @@ export default function ContactForm() {
         body: JSON.stringify({ ...formData, locale }),
       });
 
+      if (response.status === 429) {
+        setSubmitStatus("limited");
+        return;
+      }
       const data = await response.json();
       if (!response.ok)
         throw new Error(data?.error || "Failed to send message");
@@ -339,7 +347,7 @@ export default function ContactForm() {
                   </motion.div>
                 )}
 
-                {submitStatus === "error" && (
+                {(submitStatus === "error" || submitStatus === "limited") && (
                   <motion.div
                     initial={{ opacity: 0, y: -10 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -347,7 +355,9 @@ export default function ContactForm() {
                   >
                     <p className="font-medium text-text">{t.error.title}</p>
                     <p className="mt-1 text-sm text-text-muted">
-                      {t.error.message}
+                      {submitStatus === "limited"
+                        ? t.error.limited
+                        : t.error.message}
                     </p>
                   </motion.div>
                 )}

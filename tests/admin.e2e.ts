@@ -70,3 +70,36 @@ describe("電話の予約", { session: "admin" }, () => {
     expect(day.slots.find((s) => s.time === "15:00")?.status).toBe("booked");
   });
 });
+
+describe("商品の編集", { session: "admin" }, () => {
+  const slug = `e2e-stock-${Date.now()}`;
+  afterAll(async () => {
+    await db().from("products").delete().eq("slug", slug);
+  });
+
+  test("在庫を Enter で保存したあと値段だけ直して保存しても、在庫は戻らない。失敗したら入力した在庫が残る", async ({ app, screen }) => {
+    const { data, error } = await db().from("products").insert({ slug, name_ja: "E2E 在庫", price: 1000, stock: 5, active: false }).select("id").single();
+    if (error) throw new Error(error.message);
+    const { id } = data as { id: string };
+    const saved = async () => (await db().from("products").select("stock, price").eq("id", id).single()).data;
+
+    await app.open(`/admin/products/${id}`);
+    const stock = screen.getByLabel("在庫", { exact: true });
+    await stock.fill("10");
+    await stock.press("Enter");
+    await expect(screen.getByRole("status")).toHaveText("商品を保存しました");
+    await expect(stock).toHaveValue("10");
+
+    await screen.getByLabel("値段（税込・円）").fill("1200");
+    await screen.getByRole("button", "商品を保存").tap();
+    await expect.poll(saved).toEqual({ stock: 10, price: 1200 });
+
+    // 編集のあいだに売れた
+    await stock.fill("20");
+    await db().from("products").update({ stock: 9 }).eq("id", id);
+    await stock.press("Enter");
+    await expect(screen.getByText("今の在庫は 9 です")).toBeVisible();
+    await expect(stock).toHaveValue("20");
+    expect(await saved()).toEqual({ stock: 9, price: 1200 });
+  });
+});

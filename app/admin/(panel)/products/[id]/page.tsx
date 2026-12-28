@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin/auth";
+import { rejectedStock } from "@/lib/admin/stock-draft";
 import { getProduct } from "@/lib/db/shop";
 import { isUuid } from "@/lib/reserve/validate";
 import { shopImageUrl } from "@/lib/supabase-admin";
@@ -9,7 +10,13 @@ import { Flash, PageTitle, Section, type FlashParams } from "../../../ui";
 import ImageUploader from "../ImageUploader";
 import ProductForm from "../ProductForm";
 
-export default async function AdminProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: FlashParams }) {
+export default async function AdminProductPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Awaited<FlashParams> & { stock?: string; loadedStock?: string }>;
+}) {
   await requireAdmin();
   const { id } = await params;
   const flash = await searchParams;
@@ -56,7 +63,7 @@ export default async function AdminProductPage({ params, searchParams }: { param
       </Section>
 
       <Section title="商品の内容">
-        <ProductForm action={updateProductAction} product={product} submitLabel="商品を保存" />
+        <ProductForm action={updateProductAction} product={product} rejectedStock={rejectedStock(flash)} submitLabel="商品を保存" />
       </Section>
     </>
   );

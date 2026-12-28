@@ -2,7 +2,7 @@
 -- 二重予約が止まること、仮押さえの期限切れ・解除で枠と在庫が戻ること、確定が一度だけ効くことを確かめる。
 -- 1 つのトランザクションの中で流すので now() は変わらない。期限切れは hold_expires_at を過去に書き換えて作る
 begin;
-select plan(47);
+select plan(56);
 
 create temporary table t_opt as
 select
@@ -355,6 +355,38 @@ select is(
 );
 
 -- ---------------------------------------------------------------------------
+-- お問い合わせの送信回数の制限
+-- ---------------------------------------------------------------------------
+
+select is(
+  (select array_agg(r) from (select (public.take_contact_slot('ip-c' || i, 'mail-a')).result as r from generate_series(1, 4) as i) t),
+  array['reply', 'reply', 'reply', 'no_reply'],
+  '同じ宛先への自動返信は 1 日 3 通まで（お店へは送る）'
+);
+select is(
+  (select array_agg(r) from (select (public.take_contact_slot('ip-d', 'mail-' || i)).result as r from generate_series(1, 6) as i) t),
+  array['reply', 'reply', 'reply', 'reply', 'reply', 'limited'],
+  '同じ接続元からの送信は 1 時間に 5 件まで'
+);
+update public.contact_sends set created_at = now() - interval '2 hours' where client_key = 'ip-d';
+select is((public.take_contact_slot('ip-d', 'mail-z')).result, 'reply', '1 時間たてば、同じ接続元からまた送れる');
+select is((public.take_contact_slot('ip-e', 'mail-a')).result, 'no_reply', '宛先の上限は、別の接続元からでも効く');
+update public.contact_sends set created_at = now() - interval '25 hours';
+select is((public.take_contact_slot('ip-e', 'mail-a')).result, 'reply', '1 日たてば、同じ宛先へまた自動返信する');
+select is((select count(*)::integer from public.contact_sends), 1, '1 日を過ぎた記録は消す');
+select is(
+  (select array_agg(r) from (select (public.take_contact_slot('ip-f', 'mail-f')).result as r from generate_series(1, 5) as i) t),
+  array['reply', 'reply', 'reply', 'no_reply', 'no_reply'],
+  '同じ接続元・同じ宛先で 5 件送る'
+);
+select public.release_contact_slot(min(id)) from public.contact_sends where client_key = 'ip-f';
+select is(
+  (select array_agg(r) from (select (public.take_contact_slot('ip-f', 'mail-f')).result as r from generate_series(1, 2) as i) t),
+  array['reply', 'limited'],
+  '送れなかった 1 件の記録を消すと、1 件だけまた送れ、自動返信の数も戻る'
+);
+
+-- ---------------------------------------------------------------------------
 -- ブラウザの鍵（anon）からは読めない・呼べない
 -- ---------------------------------------------------------------------------
 
@@ -364,6 +396,11 @@ select throws_ok(
   $$ select public.release_booking('tok-j') $$,
   '42501', null,
   'anon key では予約の関数を呼べない'
+);
+select throws_ok(
+  $$ select public.take_contact_slot('ip-x', 'mail-x') $$,
+  '42501', null,
+  'anon key ではお問い合わせの回数の関数を呼べない'
 );
 reset role;
 
